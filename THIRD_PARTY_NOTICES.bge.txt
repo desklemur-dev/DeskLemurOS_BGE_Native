@@ -1,0 +1,44 @@
+DeskLemur BGE-M3 private native encoder
+
+The private encoder contains llama.cpp 0.7.0-dev and GGML 0.27.0 from
+the pinned local ggml-org llama.cpp source snapshot, with separate private
+patches for the FP32 encoder. The snapshot's root MIT License by The ggml
+authors covers both components and is reproduced in LICENSE.llama.cpp.txt
+and LICENSE.ggml.txt. Build source pin and patch pins are recorded in
+scripts/build_native_bge.py. This notice applies to the encoder library,
+not the general-purpose llama runtime installed separately by the user.
+
+macOS Accelerate, libc++ and libSystem are system components, not copied
+into this distribution by the encoder builder. Windows builds use the
+Microsoft C/C++ runtime and Windows system DLLs; Linux builds use LLVM C++
+runtime libraries and the host glibc ABI. The builder does not copy those
+system libraries into the artifact directory.
+
+BGE-M3 weights and tokenizer are separate model assets. Their license
+and provenance are documented in the model package, not granted by this
+native encoder notice.
+
+The GGML CPU backend also includes llamafile's SGEMM kernel
+(ggml/src/ggml-cpu/llamafile/sgemm.cpp), with this MIT license notice:
+
+Copyright 2024 Mozilla Foundation
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

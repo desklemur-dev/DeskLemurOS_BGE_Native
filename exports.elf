@@ -1,0 +1,12 @@
+DESK_BGE_1 {
+    global:
+        desk_bge_abi_version;
+        desk_bge_error;
+        desk_bge_open_ex;
+        desk_bge_open;
+        desk_bge_get_status;
+        desk_bge_tokenize;
+        desk_bge_encode;
+        desk_bge_close;
+    local: *;
+};

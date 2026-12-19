@@ -1,0 +1,64 @@
+# Local OS and editor files
+.DS_Store
+._*
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Build directories and CMake outputs
+/build/
+/build-*/
+/target/
+/dist/
+/artifact/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+compile_commands.json
+*.ninja
+.ninja_log
+.desklemur-bge-prepared
+
+# Compiled libraries and object files
+*.dylib
+*.so
+*.so.*
+*.dll
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.a
+*.o
+*.obj
+
+# Model weights, snapshots, logs, and archives
+*.gguf
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.onnx
+*.log
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+
+# Local configuration and private signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+
+# Maintainer automation and local tests stay outside this repository
+__pycache__/
+*.py[cod]
+publish.local.json
+publish.py
+test_publish.py
+test_*.py

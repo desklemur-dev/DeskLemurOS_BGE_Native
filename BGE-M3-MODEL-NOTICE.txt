@@ -1,0 +1,41 @@
+BGE-M3 FP32 GGUF: upstream model notice and provenance
+
+BAAI/bge-m3, revision 5617a9f61b028005a4858fdac845db406aefb181
+https://huggingface.co/BAAI/bge-m3/tree/5617a9f61b028005a4858fdac845db406aefb181
+The pinned upstream model card declares MIT. The pinned model repository
+has no standalone license file; its unmodified model card is included in
+this package. The authors' FlagEmbedding repository carries this MIT notice:
+https://github.com/FlagOpen/FlagEmbedding/blob/master/LICENSE
+Copyright (c) 2022 staoxiao
+
+BGE-M3 is based on XLM-RoBERTa large. Its model card declares MIT:
+https://huggingface.co/FacebookAI/xlm-roberta-large
+The original fairseq repository carries this MIT notice:
+https://github.com/facebookresearch/fairseq/blob/main/LICENSE
+Copyright (c) Facebook, Inc. and its affiliates.
+
+The distributable model is an unquantized GGUF conversion of the pinned
+BGE-M3 text encoder, keeping the original FP32 weights and position rows.
+The tokenizer and runtime configuration files are unmodified upstream files.
+No claim is made to ownership of the upstream model, and conversion does not
+change its license. Notices for the native runtime are provided separately.
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

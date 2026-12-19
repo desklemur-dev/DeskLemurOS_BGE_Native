@@ -1,0 +1,115 @@
+Native BGE-M3 release checks by platform
+========================================
+
+The sample paths below are placeholders. Use a fresh scratch directory
+and a fresh artifact directory. The source must be the same byte-pinned
+snapshot used on the reference host; a similarly named upstream release
+archive is not a substitute. No Git, network or download is performed by
+the native build helper.
+
+macOS ARM64, AppleClang:
+
+  python3 scripts/build_native_bge.py --llama-source /path/to/llama.cpp-0.7.0 \
+      --build-dir /path/to/new-mac-scratch --output-dir /path/to/macos-bge \
+      --expect-arch arm64
+  python3 scripts/build_native_bge.py --verify-library \
+      /path/to/macos-bge/libdesklemur_bge.dylib --expect-arch arm64
+
+For the portable CPU control, use separate scratch/output paths and also
+pass --portable-cpu to the build. That control has no Apple Accelerate
+dependency. The Apple-native candidate targets macOS 14.0, which the
+builder checks in the binary; execution on an actual 14.0 system is a
+separate release check.
+
+Windows x64, native MSVC developer PowerShell with dumpbin on PATH:
+
+  $env:CMAKE_GENERATOR = 'Visual Studio 17 2022'
+  py -3.11 scripts/build_native_bge.py --llama-source C:\snapshot\llama.cpp-0.7.0 `
+      --build-dir C:\scratch\bge-x64-new --output-dir C:\artifacts\bge-x64 `
+      --expect-arch x86_64
+  py -3.11 scripts/build_native_bge.py --verify-library `
+      C:\artifacts\bge-x64\desklemur_bge.dll --expect-arch x86_64
+
+Use the configured Python version (3.11 or later), and use the matching
+native Visual Studio architecture on an ARM64 runner for an ARM64 release.
+This stage does not use MinGW. The Microsoft static runtime and allowed
+Windows system DLLs are used; no separate GNU, Fortran or OpenMP runtime
+DLL is copied. Run the application's own Windows minimum-version check
+separately.
+
+Linux x86_64, native runner pinned to the intended glibc floor:
+
+  python3 scripts/build_native_bge.py --llama-source /srv/snapshot/llama.cpp-0.7.0 \
+      --build-dir /srv/scratch/bge-linux-new --output-dir /srv/artifacts/bge-linux \
+      --expect-arch x86_64 --linux-max-glibc 2.35
+  python3 scripts/build_native_bge.py --verify-library \
+      /srv/artifacts/bge-linux/libdesklemur_bge.so \
+      --expect-arch x86_64 --linux-max-glibc 2.35
+
+The native Linux runner needs Clang, LLVM libc++, LLVM libc++abi, LLVM
+libunwind, compiler-rt, readelf and ldconfig. The LLVM runtime closure
+must itself pass the NEEDED and GLIBC version checks. Some distribution
+toolchains link their LLVM runtime packages to libgcc_s; a rejection on one
+is expected and not grounds to silently change the dependency allowlist.
+Use native ARM64 tools and --expect-arch arm64 for a Linux ARM64 release.
+The artifact takes a system glibc dependency; the helper redistributes
+neither glibc nor the system LLVM runtime libraries.
+The target machine must also provide the audited LLVM runtime SONAMEs that
+the ELF report lists. Do not assume a clean Linux distribution supplies
+them, or that AppImage bundles Python-side native dependencies for you.
+Qualify the installer on the minimum supported clean distribution before
+shipping. The 2.35 gate checks the private encoder and its LLVM closure,
+not Tauri, embedded CPython, or each separate native dependency.
+
+Build the product with a target-native CPython 3.14, with the verified
+model directory produced by scripts/stage_bge_m3_gguf.py:
+
+  python build_release.py --write --bundle --edition ultimate --embed-runtime \
+      --memory-backend rust-sqlite --bge-model-package /path/to/verified-model \
+      --bge-llama-source /path/to/llama.cpp-0.7.0
+
+Windows bundles default to Ultimate with Rust+SQLite and also require
+--embed-llama-cpp for the separate chat runtime. Select --memory-backend faiss
+explicitly for a legacy Windows installer. The Windows installer carries the
+encoder and its notices. Its 2.27 GB model is delivered as a verified companion
+package outside the MSI and NSIS files. With both files available locally, run:
+
+  .\install_windows_bge_model.ps1 -ModelPackagePath .\model -InstallerPath .\DeskLemurOS.msi
+
+The helper verifies the pinned companion and places it under
+Documents\DeskLemurOS\models\bge_m3 in the current user's profile before
+launching the installer. Both the MSI and NSIS installer can be tested with
+scripts/verify_windows_install.ps1 and that same companion via -ModelPackagePath.
+
+For the Windows CI jobs, create a release-input ZIP from the exact native source
+snapshot and verified model package:
+
+  python scripts/windows_bge_release_inputs.py create \
+      --source /path/to/llama.cpp-0.7.0 --model /path/to/verified-model \
+      --archive /path/to/windows-bge-inputs.zip
+
+Host that archive at an HTTPS location that supports its file size. Set the
+repository Actions variables DESKLEMUROS_WINDOWS_BGE_INPUT_URL and
+DESKLEMUROS_WINDOWS_BGE_INPUT_SHA256 to the URL and the reported SHA-256.
+The workflow verifies the archive and the internal pins before staging.
+
+On macOS and Linux, the Rust+SQLite profile includes the model in the bundle.
+For data transferred to another OS,
+use an attested portable checkpoint; a legacy path-bound checkpoint without
+its original verified snapshot is not silently accepted or re-embedded.
+
+Post-build release acceptance:
+
+1. Retain the host binary audit with arch, exact ABI exports, imports,
+   deployment/GLIBC constraints, and artifact SHA-256.
+2. Against the pinned GGUF, verify ABI version 1, strict rejection of the
+   unmarked older GGUF, a normal query, a literal-pad query, and a longer
+   query causing context growth. Repeat the short query after growth.
+3. Run the staged-app no-Torch/NumPy/FAISS test and read-only checkpoint
+   parity for score/rank before declaring that target verified. Do not
+   re-embed the saved vector corpus or enable the target in the legacy
+   default FAISS distribution.
+
+The macOS portable build exercises the generic graph and ABI without
+Apple BLAS. It is useful regression evidence, but is not proof of the
+Windows PE or Linux ELF build, toolchain, or runtime behavior.

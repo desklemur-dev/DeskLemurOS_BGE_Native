@@ -1,0 +1,142 @@
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -365,8 +365,8 @@
+ 
+                 if (
+                     (target_pos[seq_idx] == -1) ||
+-                    ( last && pos >= target_pos[seq_idx]) ||
+-                    (!last && pos <  target_pos[seq_idx])
++                    (!first_row &&  last && pos >= target_pos[seq_idx]) ||
++                    (!first_row && !last && pos <  target_pos[seq_idx])
+                 ) {
+                     target_pos[seq_idx] = pos;
+                     target_row[seq_idx] = i;
+@@ -1984,7 +1984,7 @@
+                 cb(cur, "ffn_geglu", il);
+                 type_gate = LLM_FFN_SEQ;
+             } else {
+-                cur = ggml_gelu(ctx0, cur);
++                cur = arch == LLM_ARCH_BERT ? ggml_gelu_erf(ctx0, cur) : ggml_gelu(ctx0, cur);
+                 cb(cur, "ffn_gelu", il);
+                 if (act_scales != NULL) {
+                     cur = ggml_div(ctx0, cur, act_scales);
+@@ -2768,7 +2768,8 @@
+ }
+ 
+ ggml_tensor * llm_graph_context::build_inp_cls() const {
+-    auto inp = std::make_unique<llm_graph_input_cls>(cparams, arch);
++    const bool first_row = hparams.xlm_roberta_full_positions && pooling_type == LLAMA_POOLING_TYPE_CLS;
++    auto inp = std::make_unique<llm_graph_input_cls>(cparams, arch, first_row);
+ 
+     auto & cur = inp->cls;
+ 
+diff --git a/src/llama-graph.h b/src/llama-graph.h
+--- a/src/llama-graph.h
++++ b/src/llama-graph.h
+@@ -262,7 +262,8 @@
+ 
+ class llm_graph_input_cls : public llm_graph_input_i {
+ public:
+-    llm_graph_input_cls(const llama_cparams & cparams, const llm_arch arch) : cparams(cparams), arch(arch) {}
++    llm_graph_input_cls(const llama_cparams & cparams, const llm_arch arch, bool first_row)
++        : cparams(cparams), arch(arch), first_row(first_row) {}
+     virtual ~llm_graph_input_cls() = default;
+ 
+     void set_input(const llama_ubatch * ubatch) override;
+@@ -271,6 +272,7 @@
+ 
+     const llama_cparams cparams;
+     const llm_arch arch;
++    const bool first_row;
+ };
+ 
+ class llm_graph_input_rs : public llm_graph_input_i {
+diff --git a/src/llama-hparams.h b/src/llama-hparams.h
+--- a/src/llama-hparams.h
++++ b/src/llama-hparams.h
+@@ -67,6 +67,7 @@
+     bool swin_norm;
+     bool norm_before_residual = false;
+     bool norm_before_fc       = false;
++    bool xlm_roberta_full_positions = false;
+ 
+     uint32_t n_ctx_train; // context size the model was trained on
+     uint32_t n_embd;
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -439,6 +439,7 @@
+     }
+ 
+     template bool llama_model_loader::get_key<bool>       (enum llm_kv kid, bool & result,        bool required);
++    template bool llama_model_loader::get_key<bool>       (const std::string & key, bool & result, bool required);
+     template bool llama_model_loader::get_key<float>      (enum llm_kv kid, float & result,       bool required);
+     template bool llama_model_loader::get_key<uint32_t>   (enum llm_kv kid, uint32_t & result,    bool required);
+     template bool llama_model_loader::get_key<std::string>(enum llm_kv kid, std::string & result, bool required);
+diff --git a/src/models/bert.cpp b/src/models/bert.cpp
+--- a/src/models/bert.cpp
++++ b/src/models/bert.cpp
+@@ -2,6 +2,7 @@
+ 
+ void llama_model_bert::load_arch_hparams(llama_model_loader & ml) {
+     ml.get_key(LLM_KV_ATTENTION_LAYERNORM_EPS, hparams.f_norm_eps);
++    ml.get_key("desklemur.xlm_roberta.full_positions", hparams.xlm_roberta_full_positions, false);
+ 
+     switch (hparams.n_layer()) {
+         case 3:
+@@ -26,10 +27,11 @@
+     if (n_token_types == 0) {
+         throw std::runtime_error(arch_name() + " model needs to define token type count");
+     }
+-    tok_embd     = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD,  "weight"), {n_embd, n_vocab}, 0);
++    tok_embd     = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD,  "weight"), {n_embd, n_vocab}, TENSOR_READ_LAZY);
+     type_embd    = create_tensor(tn(LLM_TENSOR_TOKEN_TYPES, "weight"), {n_embd, n_token_types}, TENSOR_NOT_REQUIRED);
+ 
+-    pos_embd = create_tensor(tn(LLM_TENSOR_POS_EMBD,    "weight"), {n_embd, n_ctx_train}, 0);
++    const int64_t n_pos_rows = int64_t(n_ctx_train) + (hparams.xlm_roberta_full_positions ? 2 : 0);
++    pos_embd = create_tensor(tn(LLM_TENSOR_POS_EMBD,    "weight"), {n_embd, n_pos_rows}, 0);
+ 
+     cls   = create_tensor(tn(LLM_TENSOR_CLS, "weight"), {n_embd, n_embd}, TENSOR_NOT_REQUIRED);
+     cls_b = create_tensor(tn(LLM_TENSOR_CLS, "bias"),   {n_embd},         TENSOR_NOT_REQUIRED);
+@@ -65,6 +67,25 @@
+     return std::make_unique<graph>(*this, params);
+ }
+ 
++class llm_graph_input_xlmr_pos : public llm_graph_input_pos {
++public:
++    llm_graph_input_xlmr_pos() : llm_graph_input_pos(1) {}
++
++    void set_input(const llama_ubatch * ubatch) override {
++        if (!ubatch->token || ubatch->is_mixed() || ubatch->n_seqs_unq != 1) {
++            throw std::runtime_error("XLM-R fixture encoder requires a single token sequence");
++        }
++        // Learned positions differ from the monotonic batch positions used for scheduling.
++        constexpr llama_token pad = 1;
++        std::vector<llama_pos> positions(ubatch->n_tokens);
++        llama_pos occupied_position = pad;
++        for (uint32_t i = 0; i < ubatch->n_tokens; ++i) {
++            positions[i] = ubatch->token[i] == pad ? pad : ++occupied_position;
++        }
++        ggml_backend_tensor_set(pos, positions.data(), 0, positions.size()*ggml_element_size(pos));
++    }
++};
++
+ llama_model_bert::graph::graph(const llama_model & model, const llm_graph_params & params) : llm_graph_context(params) {
+     const int64_t n_embd_head = hparams.n_embd_head_v();
+ 
+@@ -75,7 +96,13 @@
+     ggml_tensor * inp_pos = nullptr;
+     ggml_tensor * embd_pos = nullptr;
+ 
+-    if (model.arch != LLM_ARCH_JINA_BERT_V2) {
++    if (model.arch == LLM_ARCH_BERT && hparams.xlm_roberta_full_positions) {
++        auto inp = std::make_unique<llm_graph_input_xlmr_pos>();
++        inp_pos = inp->pos = ggml_new_tensor_1d(ctx0, GGML_TYPE_I32, n_tokens);
++        ggml_set_input(inp_pos);
++        cb(inp_pos, "inp_pos", -1);
++        res->add_input(std::move(inp));
++    } else if (model.arch != LLM_ARCH_JINA_BERT_V2) {
+         inp_pos = build_inp_pos();
+     }
+ 

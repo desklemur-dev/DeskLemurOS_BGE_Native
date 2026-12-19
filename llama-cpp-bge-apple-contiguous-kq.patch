@@ -1,0 +1,25 @@
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -2926,6 +2926,21 @@
+ 
+         cur = ggml_reshape_2d(ctx0, cur, cur->ne[0]*cur->ne[1], cur->ne[2]*cur->ne[3]);
+     } else {
++#if defined(DESK_BGE_ACCELERATE_CONTIG_KQ)
++        // Apple BLAS requires contiguous operands and a minimum GEMM dimension of 32.
++        if (arch == LLM_ARCH_BERT && hparams.xlm_roberta_full_positions &&
++                k->type == GGML_TYPE_F32 && q->type == GGML_TYPE_F32 &&
++                q->ne[0] >= 32 && q->ne[1] >= 32 && k->ne[1] >= 32) {
++            if (!ggml_is_contiguous(k)) {
++                k = ggml_cont(ctx0, k);
++                cb(k, "kq_k_cont", il);
++            }
++            if (!ggml_is_contiguous(q)) {
++                q = ggml_cont(ctx0, q);
++                cb(q, "kq_q_cont", il);
++            }
++        }
++#endif
+         ggml_tensor * kq = ggml_mul_mat(ctx0, k, q);
+         cb(kq, "kq", il);
+ 
