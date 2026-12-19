@@ -1,0 +1,4 @@
+{
+  global: desk_embed_*;
+  local: *;
+};

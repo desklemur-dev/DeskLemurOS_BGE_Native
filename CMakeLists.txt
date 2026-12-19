@@ -4,7 +4,7 @@ cmake_policy(SET CMP0091 NEW)
 if(CMAKE_HOST_APPLE AND NOT DEFINED CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "14.0" CACHE STRING "Minimum supported macOS")
 endif()
-project(desklemur_bge VERSION 1.0.0 LANGUAGES C CXX)
+project(desklemur_bge VERSION 2.0.0 LANGUAGES C CXX)
 
 set(DESK_BGE_LLAMA_SOURCE "" CACHE PATH "Prepared and verified, private llama.cpp source")
 option(DESK_BGE_PORTABLE_CPU "Use no system Accelerate on Apple" OFF)

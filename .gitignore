@@ -7,11 +7,12 @@ Thumbs.db
 *~
 
 # Build directories and CMake outputs
-/build/
-/build-*/
+build/
+build-*/
 /target/
 /dist/
 /artifact/
+desklemur_embed/lib/
 CMakeCache.txt
 CMakeFiles/
 cmake_install.cmake
